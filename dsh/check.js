@@ -30,16 +30,19 @@ const ALLOW = new Set([
   'typescript', 'docker', 'sqlite', 'postgres', 'redis',
 ])
 
+// 0.1.23: 只有明显像项目任务/实验编号的代号才提醒解释。
+// 普通缩写（WAL、QPS）、变量名、文件名、函数名和路径都不再默认逐个要求解释。
+const TASK_CODE = /^(?:[A-Z]{1,6}[-_]\d{1,4}|[A-Z]\d{1,2})$/;
+
 const MODEL_FAMILY = /^(?:gpt|claude|gemini|llama|qwen|deepseek|mistral|phi|o1|o3|o4|glm|kimi|mimo|hy)\d*[-.]?\d*/i
 
 const BACKREF_ZH = [
-  '上述', '上面', '前述', '前文', '前面提到', '前面说', '之前提到', '之前说',
-  '此前', '上一步', '上一轮', '前一轮', '刚才', '该方案', '该项', '该任务',
-  '前者', '后者', '如上', '见上文', '先前', '那次', '前面', '之前',
+  // 只保留明确指向缺失前文的说法。上述、前者、后者、这些、刚才等词在正常技术
+  // 写作里常用来指同一段回复内的内容，不单独作为警告依据（0.1.23）。
+  '前面提到', '前面说', '之前提到', '之前说', '上一轮', '前一轮', '上一步', '见上文',
 ]
 const BACKREF_EN = [
-  'as mentioned', 'aforementioned', 'as discussed', 'the above', 'previous step',
-  'earlier', 'previously', 'the former', 'the latter',
+  'as mentioned', 'aforementioned', 'as discussed', 'previous step',
 ]
 
 const PLUMBING = [
@@ -160,6 +163,10 @@ function explainedNear(text, start, end) {
   const mAfter = /^\s*[（(]([^）)]{4,})[）)]/.exec(after)
   if (mAfter && (looksLikeGloss(mAfter[1]) || isCjkGloss(mAfter[1]))) return true
   if (GLOSS_MARKER.test(after)) return true
+  // 任务编号后面直接跟功能名（如表格里的「T4 动态 batching」）算已说明；
+  // 以助词、否定或谓语开头的（如「T-107 的封顶没做」）不算。
+  const label = /^\s+([\u4e00-\u9fff])/.exec(after)
+  if (label && !/[的是已未没在将会要可不也还都正被有为对与和及或]/.test(label[1])) return true
   return false
 }
 
@@ -244,6 +251,7 @@ export function analyze(draft, options = {}) {
   for (const token of scanIdentifiers(text)) {
     if (seen.has(token.token)) continue
     seen.add(token.token)
+    if (!TASK_CODE.test(token.token)) continue
     if (isAllowed(token.token, known) || isAllowed(token.token, knownLower)) continue
     if (explainedNear(scannable, token.start, token.end)) continue
     unknown.push(token.token)

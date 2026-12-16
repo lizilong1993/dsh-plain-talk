@@ -1,9 +1,16 @@
-// 离线自检：不需要模型网关。校验规则正文契约与检查器行为。
-// 设计依据（专家结论）：删除全部固定字数/行数/条数上限；简洁 = 减少理解成本；
-// Agent 报告必须交代四要素；禁止元评论。
+// 离线自检：不需要模型网关。校验规则正文、工具说明与检查器行为。
+//
+// 0.1.23 变更：规则正文改为固定的负责人视角版本（见 dsh/rules.js）。
+// 原先大量按旧正文里的具体句子做字面匹配的断言，在新正文里没有对应句子，
+// 但它们对应的能力要求仍然成立。这里改成两类断言：
+//   1. 行为契约：正文是否要求/禁止某件事，用关键词集合表达；
+//   2. 废弃项防回归：旧版固定排版要求、测试题答案、强制调用检查器等不得重新进入正文。
+// 纯提示词语义无法用确定性代码完整验证，这里只检查规则是否覆盖该要求，
+// 真实效果由宿主实验和人工审查判断（见 REVIEW.md）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyze } from '../dsh/check.js';
+import { RULES, CHECK_TOOL_DESCRIPTION } from '../dsh/rules.js';
 
 const root = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const rulesSrc = fs.readFileSync(path.join(root, '..', 'dsh', 'rules.js'), 'utf8');
@@ -18,76 +25,73 @@ const check = (name, cond, detail = '') => {
   if (cond) pass++;
   else fails.push(name + (detail ? ' :: ' + detail : ''));
 };
-const rulesOf = (t) => analyze(t, { language: 'zh' }).issues.map((x) => x.rule);
+const says = (...parts) => parts.some((p) => body.includes(p));
+const bans = (...parts) => parts.every((p) => !body.includes(p));
 
-// 说明：0.1.23 起，这里不再断言旧提示词里的固定句子。规则正文会随设计调整
-// 改写措辞，按字面匹配会在没有行为退化时误报。改为断言行为契约：
-// 每条规则要么要求某个行为，要么禁止某个行为，用关键词集合表达。
-const says = (...parts) => parts.some((p) => body.includes(p))
-const bans = (...parts) => parts.every((p) => !body.includes(p))
-
-// 1. 声明与完整性
+// ===================== 1. 声明与完整性 =====================
 check('declaration', /export const RULES = `/.test(rulesSrc));
-check('body not empty', body.trim().length > 500, 'len=' + body.length);
+check('body not empty', body.trim().length > 400, 'len=' + body.length);
+check('runtime equals source literal', RULES.trim() === body.trim(), 'runtime=' + RULES.length + ' source=' + body.length);
+check('single rule body, no second template', (rulesSrc.match(/export const RULES = `/g) ?? []).length === 1);
 
-// 2. 不得存在任何固定长度/条数/标题数上限
+// ===================== 2. 废弃要求不得回归 =====================
+// 固定字数/条数/标题数上限
 check('no char cap', bans('字以内', '字以内为限', '300 字'));
 check('no line cap', bans('行以内', '不超过 12 行'));
-check('no item cap', bans('最多 5 条', '条目不超过'));
+check('no item cap', bans('最多 5 条', '条目不超过', '最多 4 条'));
 check('no heading cap', bans('不超过三个小标题', '小标题不超过'));
 check('no default-cap wording', bans('默认不超过'));
-
-// 3. 篇幅跟内容走
-check('length follows content', says('篇幅由内容定', '篇幅由任务定', '篇幅按内容'));
-check('allows long when needed', says('就写长', '可以写长'));
-check('warns against padding', says('注水', '凑字数'));
-
-// 4. 报告结构：做了什么 → 没做到什么 → 怎么自查 → 可选的下一步
-check('report: what changed', says('做了什么', '解决了什么'));
-check('report: what not done', says('没做到什么', '未做到', '没做完'));
-check('report: self-verification', says('自己确认', '怎么核查', '自行核对'));
-check('report: next step optional', says('有下一步就给一个') || says('下一步'));
-check('report: no forced tag lines', says('硬加标签行', '凑格式'));
-
-// 5. 明确禁止元评论
-check('bans meta commentary', says('别写元评论', '不写元评论'));
-
-// 6. 清单一事一条，不把多件事挤进一行
-check('one item per line', says('一条一件事') || says('一事一条') || says('一条写一件事'));
-check('no semicolon stuffing', says('分号把三件事', '分号塞进'));
-
-// 7. 硬性禁令
-check('bans preamble', says('希望这有帮助'));
-check('bans process diary', says('我先…然后…', '过程日记'));
-check('bans backref', says('前者', '上述'));
-check('keeps evidence rule', says('原文'));
-check('keeps conclusion first', says('先给结论'));
-check('has checklist call', says('plain_talk_check'));
-check('self-check stays silent', says('自检过程不写进回复', '自检过程无需展示'));
-check('no tool narration', says('我会用工具自检', '正在检查'));
-
-// 7b. 用户明确要看时内部信息照给；引用不必整段复制；已掌握的词不再解释
-check('internal info on request', says('明确要看时照给', '明确要求时照给', '明确要看'));
-check('citation need not quote everything', says('只有用户要核对原文', '关键原文', '不必整段复制'));
-check('confirmed words not re-explained', says('不再解释', '无需重复解释'));
-check('checker does not gate length', says('不限制篇幅', '不决定回复好坏'));
-
-// 7c. 语义转换与事实边界
-check('plain-words means explaining the role', says('起什么作用', '作用和当前影响', '功能、用途'));
-check('no synonym swap', says('不是换个同义词', '换个同义词'));
-check('written is not verified', says('代码写完和验证通过是两件事') || says('静态检查通过'));
-check('no fake verification', says('没验证的不写"已验证"', '不写"已验证"'));
-
-// 7d. 0.1.23 新增契约：区分专业知识与项目背景，禁止把测试答案写进规则
-check('separates domain terms from project context', says('专业能力', '通用专业术语'));
-check('project terms get explained by role', says('项目内部', '项目内部模块名'));
-check('no fabricated numbers or sources', says('不编造数字', '不编造'), '');
-check('evidence by claim type', says('不同类型的判断', '对应的证据'));
-check('verification levels separated', says('真实环境验证通过', '部分环境未测'));
-check('decision support listed', says('可行选项', '各选项的实际差异'));
+check('no fixed template line', bans('有条件行'));
+check('no table/list shape mandate', bans('至少 3 个对象', '表头不超过 3 列'));
+// 测试题答案与实验数据不得进入默认提示词
 check('no test-question answer leaked', !/1h30m|90s→|45m→|parseDuration|显存.*bf16 权重约/.test(body));
+check('no regex example in rules', !body.includes('(\\d+') && !body.includes('(d+)'));
+// 不得强制调用检查器
+check('does not force checker', bans('必须调用', '发送前用 plain_talk_check', 'error 必须清零'));
 
-// 8. 检查器行为（只验证它按预期抓问题，不依赖模型）
+// ===================== 3. 核心表达行为契约 =====================
+check('plain language', says('平实', '自然、准确'));
+check('concrete words and verbs', says('具体的例子', '明确的动词'));
+check('no exaggeration or jargon pile', says('避免夸张', '术语堆叠'));
+// 读者模型：有专业能力、不记得项目细节
+check('reader is a multi-project professional', says('同时负责多个项目', '专业人员'));
+check('assumes domain competence', says('能够理解专业概念'));
+check('does not assume project memory', says('未必记得', '历史讨论', '内部编号'));
+// 降低翻文档依赖
+check('supplies needed background', says('必要背景', '无需翻阅', '其他文档'));
+check('looks up available material, does not guess', says('按需查明', '缺少的信息不猜测'));
+// 成果优先
+check('outcome first', says('先说明解决了什么问题', '实际发生了什么变化'));
+check('states completion level', says('目前完成到什么程度'));
+check('consistency of conclusions', says('前后一致'));
+check('evidence supports conclusions', says('证据支持'));
+check('names unverified parts and impact', says('尚未验证的部分', '实际影响'));
+// 不拿编号和清单代替成果
+check('no codes instead of outcome', says('不要用内部编号', '文件清单', '测试数量'));
+check('keeps original names when locating', says('需要定位时保留原名'));
+check('omits irrelevant process', says('省略不影响理解', '执行过程'));
+// 决策支持
+check('decision: options and tradeoffs', says('主要选择', '实际取舍', '推荐理由'));
+check('decision: says when evidence is thin', says('依据不足时明确说明'));
+check('decision: does not inflate leftovers', says('不把普通遗留事项当成用户决策'));
+// 篇幅与排版随内容
+check('length follows content', says('根据任务需要决定篇幅和排版'));
+check('simple answer stays short', says('简单问题直接回答'));
+check('complex answer starts with the whole', says('先讲清整体', '再展开必要细节'));
+check('no repetition', says('避免重复信息'));
+check('keeps technical detail', says('保留必要的专业术语和技术细节'));
+// 用户指定优先
+check('user format wins', says('用户指定的内容、格式和详细程度优先'));
+
+// ===================== 4. 工具说明与正文分离 =====================
+check('tool description is its own export', /export const CHECK_TOOL_DESCRIPTION/.test(rulesSrc));
+check('tool description is short', CHECK_TOOL_DESCRIPTION.length > 60 && CHECK_TOOL_DESCRIPTION.length < 400, 'len=' + CHECK_TOOL_DESCRIPTION.length);
+check('tool description does not repeat rules', !CHECK_TOOL_DESCRIPTION.includes('说人话'));
+check('tool description is on-demand, not mandatory', CHECK_TOOL_DESCRIPTION.includes('按需调用') && !CHECK_TOOL_DESCRIPTION.includes('必须'));
+check('tool description states its limit', CHECK_TOOL_DESCRIPTION.includes('不判断内容对不对'));
+
+// ===================== 5. 检查器行为 =====================
+// 只验证它按设计工作，不依赖模型。0.1.23：不再对上述/前者/后者/这些/刚才报警。
 const zhLong = '这是一段用来测试长度规则的中文内容，'.repeat(20);
 const issuesOf = (t, o = {}) => analyze(t, { language: 'zh', ...o }).issues;
 const has = (t, rule, o = {}) => issuesOf(t, o).some((x) => x.rule === rule);
@@ -97,19 +101,23 @@ check('no length warning by default', !has(zhLong, 'length'));
 check('length is info when configured, not an error', severity(zhLong, 'length', { limits: { boxChars: 100, boxLines: 1 } }), 'info');
 check('long analysis is not an error', analyze(zhLong, { language: 'zh' }).ok, true);
 check('flags preamble', has('好的，我来看看。' + zhLong, 'preamble'));
-check('flags backref', has('上述问题已经修复。' + zhLong, 'backref'));
-check('backref is only a warning', severity('上述问题已经修复。' + zhLong, 'backref'), 'warn');
 check('flags closer', has('结论：已完成。还需要我做什么？', 'closer'));
+check('common Chinese reference words do not warn', !has('上述问题已经修复，前者可以忽略。结论：都改完了。', 'backref'));
+check('explicit missing-context reference still warns', has('前面提到的那条已经修好。结论：可以发了。', 'backref'));
+check('backref is only a warning', severity('前面提到的那条已经修好。结论：可以发了。', 'backref'), 'warn');
 
 // 8b. 不因篇幅、条数、缺少下一步而判定
-const eightItems = '结论：都改完了。\n\n' + Array.from({ length: 8 }, (_, i) => `- 第 ${i + 1} 项改动说明`).join('\n');
+const eightItems = '结论：都改完了。\n\n' + Array.from({ length: 8 }, (_, k) => `- 第 ${k + 1} 项改动说明`).join('\n');
 check('eight-item list is fine', !has(eightItems, 'list'));
 check('long reply without next step is fine', !has(zhLong, 'next'));
 check('reply without next step still ok', analyze('结论：接口从 180ms 降到 96ms。', { language: 'zh' }).ok);
 
-// 8c. 反引号里的术语要被看到，代码块里的不刷屏
-check('inline code identifier is found', has('`EXP-7` 已跑完。', 'identifier'));
-check('inline code filename is found', has('改了 `rules.js`。', 'identifier'));
+// 8c. 只有任务/实验编号才提醒解释；普通缩写、变量名、文件名不提醒
+check('task code is flagged', has('`EXP-7` 已跑完。', 'identifier'));
+check('task code without backticks is flagged', has('结论：T-107 的封顶没做。', 'identifier'));
+check('plain acronym is not flagged', !has('结论：WAL 模式已开，QPS 提升到 3000。', 'identifier'));
+check('filename is not flagged', !has('结论：改了 rules.js 第 12 行。', 'identifier'));
+check('function name is not flagged', !has('结论：withRetry 多等了一次。', 'identifier'));
 check('fenced code identifiers are ignored', !has('```js\nconst toolName = 1\n```\n结论：改好了。', 'identifier'));
 check('bracket gloss accepted', !has('EXP-7（把实例校验加进推理流程的实验）已完成。', 'identifier'));
 check('prefix gloss accepted', !has('为推理流程增加实例验证的实验 EXP-7 已完成。', 'identifier'));
@@ -123,6 +131,12 @@ check('session id does not block', analyze(withSession, { language: 'zh' }).ok, 
 // 8e. 引用：有结论 + 位置就够
 check('pointer with finding is fine', has('结论：缓存命中率 71%，见 cache.js:42 的计数逻辑。', 'citation'), false);
 check('bare pointer is a warning', severity('结论：改好了，见 cache.js:42。', 'citation'), 'warn');
+
+// 8f. 公开接口保持兼容
+const api = analyze('结论：改好了。', { language: 'zh' });
+check('analyze returns ok', typeof api.ok === 'boolean');
+check('analyze returns issues array', Array.isArray(api.issues));
+check('analyze returns stats', typeof api.stats === 'object' && 'chars' in api.stats && 'identifiers' in api.stats);
 
 const clean = analyze('结论：接口从 180ms 降到 96ms。改动是加了 60 秒缓存，命中率 71%。', { language: 'zh' });
 check('clean reply has no error', clean.issues.every((x) => x.severity !== 'error'), JSON.stringify(clean.issues));

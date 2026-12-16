@@ -2,8 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { analyze } from './check.js'
-import { RULES } from './rules.js'
-import { resolvePrompt } from './styles.js'
+import { RULES, CHECK_TOOL_DESCRIPTION } from './rules.js'
 import {
   authorizeCategory,
   authorizeClassify,
@@ -132,7 +131,7 @@ export function apply(ctx, config = {}) {
       const agent = agentCtx?.agent ?? agentCtx
       const id = agent?.id ?? agent?.session?.id
       if (!id || !sessionEnabled(id)) return ''
-      return resolvePrompt(process.env, RULES).text
+      return RULES
     },
   })
 
@@ -259,7 +258,7 @@ export function apply(ctx, config = {}) {
 
   ctx.effect(() => ctx.tools.register({
     name: 'plain_talk_check',
-    description: RULES,
+    description: CHECK_TOOL_DESCRIPTION,
     parameters: {
       type: 'object',
       properties: {

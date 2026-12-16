@@ -20,7 +20,7 @@ check('style-zh 正文含锚点', b.text.includes('Plain Language') && b.text.in
 const c = resolvePrompt({ PLAIN_TALK_ARM: 'no-such-arm' }, RULES);
 check('未知臂回落到 v6', c.arm, 'v6-rules');
 
-// 插件层：设置环境变量后，实际注册的系统提示段应换成对应正文
+// 插件层：0.1.23 起默认运行路径只发 RULES，环境变量不能把历史实验臂带进正式注入。
 process.env.PLAIN_TALK_ARM = 'style-plus-examples';
 process.env.PLAIN_TALK_DEFAULT = 'on';
 const mod = await import('../dsh/index.js');
@@ -35,7 +35,8 @@ mod.apply({
 });
 const rulesSection = sections.find((s) => String(s.name).includes(':vocab') === false && typeof s.text === 'function');
 const text = rulesSection.text({ agent: { id: 'arm-test' } });
-check('插件实际下发 style-plus-examples', text === ARMS['style-plus-examples'], true);
+check('插件真实注入 RULES，不被实验臂覆盖', text === RULES, true);
+check('实验臂只存在于实验工具，不在默认路径', text !== ARMS['style-plus-examples'], true);
 
 delete process.env.PLAIN_TALK_ARM;
 console.log(failed === 0 ? 'arm-selftest: all passed' : 'arm-selftest: ' + failed + ' failed');

@@ -25,7 +25,10 @@ A reply-shaping plugin for DeepSeek Harness: a "Plain talk" switch in the compos
 * **Readable citations**: give the conclusion and the exact location; paste the quoted lines when the user needs to check the source.
 * **Vocabulary memory**: only a term you explicitly confirmed stops being explained; words you typed, pasted reports and file names are observations only. "Research X" still explains X this turn.
 
-## Results
+## Results (historical, 0.1.21 and earlier)
+
+The table below is from an earlier version. It is not evidence that 0.1.23 is better or that the plugin reliably improves comprehension. See CHANGELOG for the 0.1.23 verification scope.
+
 
 Environment: DeepSeek Harness `desktop` profile, headless run, model `command code/deepseek-v4.1-flash (high)`, 2026-11-04. Same prompt, same workspace, only the switch changes.
 
@@ -119,10 +122,11 @@ Entry points: tool `plain_talk_vocab` and CLI `node dsh/vocab-cli.js status|list
 
 `plain_talk_check` takes a draft and returns an advisory list:
 
-* Suggestions: back-references, session ids / subagents / tool names, a location with no finding, unexplained codes, opening pleasantries, closing requests for more work, a Chinese user receiving an all-English reply.
+* Reports: wording that explicitly points to missing earlier context (e.g. “as mentioned before”), session ids / subagents / tool names, a location with no finding, project task codes such as `T-107`, opening pleasantries, closing requests for more work, a Chinese user receiving an all-English reply.
+* No longer reports: ordinary references such as “the above”, “the former”, “the latter”, “these”, “just now”; ordinary acronyms (WAL, QPS), file names, function names, variables and paths.
 * Never judged: reply length, list count, whether a next step exists, whether a term is "professional", whether a particular "previously" really crosses turns.
 
-It does not gate length and it is not the judge. The rules ask for one check before a report or a code/config change, not for short answers.
+It does not gate length and it is not the judge. The default rules do not require calling it; a report or a code/config change may use it on demand, short answers need not.
 
 ## How it works
 
@@ -138,6 +142,8 @@ Only `$DSH_HOME/plain-talk.json` and `$DSH_HOME/plain-talk-vocab.json` are writt
 ## Configuration
 
 Only the environment variable `PLAIN_TALK_DEFAULT` (`on` / `off`, default `off`).
+
+**Verification scope (0.1.23):** the automated suite passes; a limited real-host comparison (off / 0.1.22 / 0.1.23) is recorded in CHANGELOG. The plugin is a prompt constraint and cannot guarantee the model obeys every line.
 
 ## Notes
 
