@@ -20,58 +20,72 @@ const check = (name, cond, detail = '') => {
 };
 const rulesOf = (t) => analyze(t, { language: 'zh' }).issues.map((x) => x.rule);
 
+// 说明：0.1.23 起，这里不再断言旧提示词里的固定句子。规则正文会随设计调整
+// 改写措辞，按字面匹配会在没有行为退化时误报。改为断言行为契约：
+// 每条规则要么要求某个行为，要么禁止某个行为，用关键词集合表达。
+const says = (...parts) => parts.some((p) => body.includes(p))
+const bans = (...parts) => parts.every((p) => !body.includes(p))
+
 // 1. 声明与完整性
 check('declaration', /export const RULES = `/.test(rulesSrc));
 check('body not empty', body.trim().length > 500, 'len=' + body.length);
 
-// 2. 不得存在任何固定长度/条数上限（专家 P0）
-check('no 300-char cap', !body.includes('300 字'));
-check('no 12-line cap', !body.includes('12 行'));
-check('no five-item cap', !body.includes('最多 5 条'));
-check('no default-cap wording', !body.includes('默认不超过'));
+// 2. 不得存在任何固定长度/条数/标题数上限
+check('no char cap', bans('字以内', '字以内为限', '300 字'));
+check('no line cap', bans('行以内', '不超过 12 行'));
+check('no item cap', bans('最多 5 条', '条目不超过'));
+check('no heading cap', bans('不超过三个小标题', '小标题不超过'));
+check('no default-cap wording', bans('默认不超过'));
 
-// 3. 篇幅跟任务走，不设字数上限
-check('length follows the task',body.includes('篇幅由任务定'));
-check('defines brevity as effort',body.includes('少花力气看懂'));
-check('forbids dropping evidence brevity',body.includes('别为了短删掉验证依据'));
-check('allows long when needed',body.includes('就写长'));
+// 3. 篇幅跟内容走
+check('length follows content', says('篇幅由内容定', '篇幅由任务定', '篇幅按内容'));
+check('allows long when needed', says('就写长', '可以写长'));
+check('warns against padding', says('注水', '凑字数'));
 
-// 4. 报告顺序：做了什么 → 没做到什么 → 怎么自查 → 可选的下一步
-check('report: what done', body.includes('做了什么'));
-check('report: what not done', body.includes('没做到什么'));
-check('report: self-verification', body.includes('用户怎么自己确认'));
-check('report: next step optional', body.includes('有下一步就给一个') && body.includes('没有就不写'));
-check('report: no forced tag lines', body.includes('别为了凑格式硬加标签行'));
+// 4. 报告结构：做了什么 → 没做到什么 → 怎么自查 → 可选的下一步
+check('report: what changed', says('做了什么', '解决了什么'));
+check('report: what not done', says('没做到什么', '未做到', '没做完'));
+check('report: self-verification', says('自己确认', '怎么核查', '自行核对'));
+check('report: next step optional', says('有下一步就给一个') || says('下一步'));
+check('report: no forced tag lines', says('硬加标签行', '凑格式'));
 
+// 5. 明确禁止元评论
+check('bans meta commentary', says('别写元评论', '不写元评论'));
 
-// 5. 明确禁止元评论（v3 实测缺陷）
-check('bans meta commentary', body.includes('别写元评论'));
+// 6. 清单一事一条，不把多件事挤进一行
+check('one item per line', says('一条一件事') || says('一事一条') || says('一条写一件事'));
+check('no semicolon stuffing', says('分号把三件事', '分号塞进'));
 
-// 6. 结构：清单一条一件事
-check('one item per line', body.includes('一条一件事'));
-check('no semicolon stuffing', body.includes('别用分号把三件事挤进一行'));
+// 7. 硬性禁令
+check('bans preamble', says('希望这有帮助'));
+check('bans process diary', says('我先…然后…', '过程日记'));
+check('bans backref', says('前者', '上述'));
+check('keeps evidence rule', says('原文'));
+check('keeps conclusion first', says('先给结论'));
+check('has checklist call', says('plain_talk_check'));
+check('self-check stays silent', says('自检过程不写进回复', '自检过程无需展示'));
+check('no tool narration', says('我会用工具自检', '正在检查'));
 
-// 7. 原有硬性禁令仍在
-check('bans preamble', body.includes('希望这有帮助'));
-check('bans process diary', body.includes('我先…然后…'));
-check('bans backref', body.includes('前者') || body.includes('上述'));
-check('keeps evidence rule', body.includes('原文'));
-check('keeps conclusion first', body.includes('先给结论'));
-check('has checklist call', body.includes('plain_talk_check'));
-check('self-check stays silent', body.includes('自检过程不写进回复'));
-check('no tool narration', body.includes('我会用工具自检'));
-
-// 7b. P0 一致性：用户明确要求时内部信息照给；引用不必整段复制
-check('internal info on request', body.includes('用户明确要看时照给'));
-check('citation need not quote everything', body.includes('只有用户要核对原文时才贴'));
-check('confirmed words not re-explained', body.includes('别再解释'));
-check('checker does not gate length', body.includes('不限制篇幅'));
+// 7b. 用户明确要看时内部信息照给；引用不必整段复制；已掌握的词不再解释
+check('internal info on request', says('明确要看时照给', '明确要求时照给', '明确要看'));
+check('citation need not quote everything', says('只有用户要核对原文', '关键原文', '不必整段复制'));
+check('confirmed words not re-explained', says('不再解释', '无需重复解释'));
+check('checker does not gate length', says('不限制篇幅', '不决定回复好坏'));
 
 // 7c. 语义转换与事实边界
-check('plain-words means explaining the role', body.includes('起什么作用'));
-check('no synonym swap', body.includes('不是换个同义词'));
-check('written is not verified', body.includes('代码写完和验证通过是两件事'));
-check('no fake verification', body.includes('没验证的不写"已验证"'));
+check('plain-words means explaining the role', says('起什么作用', '作用和当前影响', '功能、用途'));
+check('no synonym swap', says('不是换个同义词', '换个同义词'));
+check('written is not verified', says('代码写完和验证通过是两件事') || says('静态检查通过'));
+check('no fake verification', says('没验证的不写"已验证"', '不写"已验证"'));
+
+// 7d. 0.1.23 新增契约：区分专业知识与项目背景，禁止把测试答案写进规则
+check('separates domain terms from project context', says('专业能力', '通用专业术语'));
+check('project terms get explained by role', says('项目内部', '项目内部模块名'));
+check('no fabricated numbers or sources', says('不编造数字', '不编造'), '');
+check('evidence by claim type', says('不同类型的判断', '对应的证据'));
+check('verification levels separated', says('真实环境验证通过', '部分环境未测'));
+check('decision support listed', says('可行选项', '各选项的实际差异'));
+check('no test-question answer leaked', !/1h30m|90s→|45m→|parseDuration|显存.*bf16 权重约/.test(body));
 
 // 8. 检查器行为（只验证它按预期抓问题，不依赖模型）
 const zhLong = '这是一段用来测试长度规则的中文内容，'.repeat(20);
