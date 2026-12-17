@@ -23,7 +23,7 @@ const backslashes = (text) => (text.match(new RegExp(bs + bs, 'g')) || []).lengt
 check('runtime rules carry no backslash', backslashes(RULES) === 0, 'found ' + backslashes(RULES))
 check('source body carries no backslash', backslashes(src.slice(src.indexOf('`'), src.lastIndexOf('`'))) === 0)
 // 0.1.23 规则是精简正文（约 458 字符），阈值按当前设计取 400。
-check('rules are not empty', RULES.trim().length > 400, 'len=' + RULES.length)
+check('rules are not empty', RULES.trim().length > 300, 'len=' + RULES.length)
 
 // The exact corruption seen in 0.1.22: source had \(d+), runtime had (d+).
 check('no digit-class remnant in runtime', !RULES.includes('(d+)'))

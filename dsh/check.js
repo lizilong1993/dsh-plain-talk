@@ -160,11 +160,15 @@ function isCjkGloss(value) {
  * single member can make that member explained.
  */
 function isCodeSibling(text, start, end) {
-  const SEP = '[\\s]*[\\/／、,，;；][\\s]*'
+  // ASCII/punctuation separators and Chinese conjunctions are all list cues;
+  // whitespace alone counts only when the next token is itself a task code.
+  const SEP = '(?:\\s*[\\/／、,，;；]\\s*|\\s*(?:和|与|及)\\s*|\\s+)'
   const left = text.slice(Math.max(0, start - 24), start)
   const right = text.slice(end, Math.min(text.length, end + 24))
-  const before = /[A-Za-z0-9][A-Za-z0-9_-]{0,15}[\s]*[\/／、,，;；][\s]*$/.test(left)
-  const after = new RegExp(`^${SEP}[A-Za-z0-9]`).test(right)
+  const mLeft = /[A-Za-z0-9_-]+(?:\s*[\/／、,，;；]\s*|\s*(?:和|与|及)\s*|\s+)$/.exec(left)
+  const mRight = new RegExp(`^${SEP}([A-Za-z0-9_-]+)`).exec(right)
+  const before = Boolean(mLeft && TASK_CODE.test(mLeft[0].replace(/(?:\s*[\/／、,，;；]\s*|\s*(?:和|与|及)\s*|\s+)$/, '')))
+  const after = Boolean(mRight && TASK_CODE.test(mRight[1]))
   return before || after
 }
 
@@ -187,7 +191,7 @@ function explainedNear(text, start, end) {
   // 任务编号后面直接跟功能名（如表格里的「T4 动态 batching」）算已说明；
   // 以助词、否定或谓语开头的（如「T-107 的封顶没做」）不算。
   // 斜杠连写的编号列表里，同一段词不能同时当作多个编号的说明。
-  if (text[start - 1] !== '/' && text[end] !== '/') {
+  if (!sibling && text[start - 1] !== '/' && text[end] !== '/') {
     const label = /^\s+([\u4e00-\u9fff])/.exec(after)
     if (label && !/[的是已未没在将会要可不也还都正被有为对与和及或两等各共条项尚仍需缺待须应能予]/.test(label[1])) return true
   }

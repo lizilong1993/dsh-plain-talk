@@ -145,7 +145,7 @@ Only `$DSH_HOME/plain-talk.json` and `$DSH_HOME/plain-talk-vocab.json` are writt
 
 Only the environment variable `PLAIN_TALK_DEFAULT` (`on` / `off`, default `off`).
 
-**Verification scope (0.1.23):** the automated suite passes; a limited real-host comparison (off / 0.1.22 / 0.1.23) is recorded in CHANGELOG. The plugin is a prompt constraint and cannot guarantee the model obeys every line.
+**Verification scope (0.1.23):** the automated suite passes. Limited isolated real-host comparisons (off / 0.1.22 / 0.1.23) and a Task 8 fixed-fact expression comparison (4 cases × 4 configurations) plus on→off→on real model requests in one session are recorded in CHANGELOG. The plugin constrains reply expression only; it cannot guarantee the model obeys every line and does not own or guarantee task execution or completion.
 
 ## Notes
 

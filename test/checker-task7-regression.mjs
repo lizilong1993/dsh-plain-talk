@@ -22,7 +22,14 @@ for (const [label, text] of [
 ]) check('list form reports all: ' + label, hasAll(text, ['P8', 'P9', 'P7']), message(text))
 
 check('list without preceding label reports all', hasAll('P8 / P9 / P7 尚未处理。', ['P8', 'P9', 'P7']))
-check('plain spaced codes still not treated as one explanation', message('P8 P9 P7 尚未处理。').includes('P9'))
+check('plain spaced codes still not treated as one explanation', hasAll('P8 P9 P7 尚未处理。', ['P8', 'P9', 'P7']), message('P8 P9 P7 尚未处理。'))
+
+// Task 8 minimal reproductions: status wording after the list used to let the
+// last code borrow "修复" as a label; Chinese conjunction and bare spaces are lists.
+check('Task 8: list with trailing status wording reports all', hasAll('遗留事项（P8、P9、P7） 修复待定。', ['P8', 'P9', 'P7']))
+check('Task 8: conjunction joins two sibling codes', hasAll('遗留事项（P8 和 P9）未处理。', ['P8', 'P9']))
+check('Task 8: bare-space list reports all', hasAll('遗留事项（P8 P9 P7）未处理。', ['P8', 'P9', 'P7']))
+check('Task 8: unparenthesised list with trailing status reports all', hasAll('P8、P9、P7 修复待定。', ['P8', 'P9', 'P7']))
 
 const mixed = '固定金额券（T-104）已实现，百分比券（T-107）已实现；T-108 和 T-109 尚未处理。'
 check('explained codes omitted from warning', !message(mixed).includes('T-104') && !message(mixed).includes('T-107') && message(mixed).includes('T-108') && message(mixed).includes('T-109'), message(mixed))

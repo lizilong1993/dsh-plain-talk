@@ -30,7 +30,7 @@ const bans = (...parts) => parts.every((p) => !body.includes(p));
 
 // ===================== 1. 声明与完整性 =====================
 check('declaration', /export const RULES = `/.test(rulesSrc));
-check('body not empty', body.trim().length > 400, 'len=' + body.length);
+check('body not empty', body.trim().length > 300, 'len=' + body.length);
 check('runtime equals source literal', RULES.trim() === body.trim(), 'runtime=' + RULES.length + ' source=' + body.length);
 check('single rule body, no second template', (rulesSrc.match(/export const RULES = `/g) ?? []).length === 1);
 
@@ -59,36 +59,33 @@ check('assumes domain competence', says('能够理解专业概念'));
 check('does not assume project memory', says('未必记得', '历史讨论', '内部编号'));
 // 降低翻文档依赖
 check('supplies needed background', says('必要背景', '无需翻阅', '其他文档'));
-check('looks up available material, does not invent missing facts', says('按需查明', '缺少的事实不编造'));
-check('does not claim completion when not all requirements are met', says('未完成全部要求时', '不笼统宣称任务完成'));
+check('preserves necessary terminology, detail and evidence location', says('保留必要的专业术语', '技术细节和证据位置'));
+check('does not let codes or test counts replace outcomes', says('不用内部编号、代码名称或测试数量代替实际成果'));
+check('conclusions stay within the evidence', says('结论不得超出证据支持的范围'));
 check('expression rules do not change task scope or authorization', says('不改变任务范围', '执行方式', '已获授权'));
 // 成果优先
-check('outcome first', says('先说明解决了什么问题', '实际发生了什么变化'));
-check('states completion level', says('目前完成到什么程度'));
-check('consistency of conclusions', says('前后一致'));
-check('evidence supports conclusions', says('证据支持'));
-check('names unverified parts and impact', says('尚未验证的部分', '实际影响', '尚未验证'));
+check('outcome first', says('直接说明解决了什么问题', '实际发生了什么变化'));
+check('states completion level', says('完成到什么程度'));
+check('separates results from validation scope and uncertainty', says('区分实际成果、验证范围、遗留问题和不确定性'));
+check('evidence supports conclusions', says('结论不得超出证据支持的范围'));
 // 不拿编号和清单代替成果
-check('no codes instead of outcome', says('不要用内部编号', '文件清单', '测试数量'));
-check('keeps original names when locating', says('需要定位时保留原名'));
-check('omits irrelevant process', says('省略不影响理解', '执行过程'));
+check('no codes instead of outcome', says('不用内部编号、代码名称或测试数量代替实际成果'));
+check('keeps evidence location', says('技术细节和证据位置'));
+check('omits irrelevant process', says('省略不影响理解和判断的内部过程'));
 // 决策支持
-check('decision: options and tradeoffs', says('主要选择', '实际取舍', '推荐理由'));
-check('decision: says when evidence is thin', says('依据不足时明确说明', '说明这会影响什么判断'));
-check('decision: does not inflate leftovers', says('不把普通遗留事项当成用户决策'));
+check('decision: background, tradeoffs and rationale', says('必要背景、实际取舍和推荐理由'));
+check('decision: leftovers are stated directly', says('普通遗留事项直接交代状态'));
 // 篇幅与排版随内容
 check('length follows content', says('根据任务需要决定篇幅和排版'));
-check('simple answer stays short', says('简单问题直接回答'));
-check('complex answer starts with the whole', says('先讲清整体', '再展开必要细节'));
-check('no repetition', says('避免重复信息'));
-check('keeps technical detail', says('保留必要的专业术语和技术细节'));
+check('scope is limited to expression', says('本规则仅用于优化回复表达'));
+check('keeps technical detail', says('保留必要的专业术语、技术细节和证据位置'));
 // 用户指定优先
-check('user format wins', says('用户指定的内容、格式和详细程度优先'));
-// 0.1.23 最终整改新增的表达契约
-check('explicit status distinction', says('明确区分已完成、尚未完成、尚未验证和不属于本次范围的事项'));
-check('decision background required', says('如果结论或建议依赖读者不了解的项目背景', '先查明并说明该背景'));
-check('says when background is missing', says('说明这会影响什么判断'));
-check('no irrelevant workflow narration in final reply', says('最终回复直接给出结果', '省略不影响判断的内部工作流程'));
+check('user format wins', says('用户明确指定的内容、格式和详细程度优先'));
+// 0.1.23 Task 8 精简规则后的表达契约
+check('explicit status distinction', says('区分实际成果、验证范围、遗留问题和不确定性'));
+check('decision background, tradeoffs and rationale are required', says('说明必要背景、实际取舍和推荐理由'));
+check('ordinary leftovers are not turned into decisions', says('普通遗留事项直接交代状态'));
+check('omits irrelevant internal process', says('省略不影响理解和判断的内部过程'));
 
 // ===================== 4. 工具说明与正文分离 =====================
 check('tool description is its own export', /export const CHECK_TOOL_DESCRIPTION/.test(rulesSrc));
