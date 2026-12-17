@@ -144,7 +144,7 @@ function looksLikeGloss(text) {
 // A name can also be introduced by a preceding clause: "为推理流程增加实例
 // 验证的实验 EXP-7". Require a 的-noun right before the name so that merely
 // mentioning a code is still reported.
-const PREFIX_GLOSS = /的[^\s，。；、]{1,10}\s*$/
+const PREFIX_GLOSS = /的[\u4e00-\u9fffA-Za-z][\u4e00-\u9fffA-Za-z0-9]{0,9}\s*$/
 
 /** A gloss can sit before the name as well as after it, and need not be in parentheses. */
 function isCjkGloss(value) {
@@ -158,6 +158,10 @@ function explainedNear(text, start, end) {
   const mBefore = /[（(]([^）)]{4,})[）)]\s*$/.exec(before)
   if (mBefore && looksLikeGloss(mBefore[1])) return true
   if (cjkCount(before) >= 4 && PREFIX_GLOSS.test(before)) return true
+  // 中文功能名后紧接（编号）算已说明（如「固定金额优惠券（T-104）」）；
+  // 但斜杠连写的编号列表（P8/P9/P7）不是对每个编号的说明。
+  if ((text[start - 1] === '（' || text[start - 1] === '(')
+    && /[\u4e00-\u9fff]{2,12}[（(]$/.test(before) && text[end] !== '/') return true
 
   const after = text.slice(end, end + 60).replace(/^[`"'”」』）)\]]+/, "")
   const mAfter = /^\s*[（(]([^）)]{4,})[）)]/.exec(after)
@@ -165,8 +169,11 @@ function explainedNear(text, start, end) {
   if (GLOSS_MARKER.test(after)) return true
   // 任务编号后面直接跟功能名（如表格里的「T4 动态 batching」）算已说明；
   // 以助词、否定或谓语开头的（如「T-107 的封顶没做」）不算。
-  const label = /^\s+([\u4e00-\u9fff])/.exec(after)
-  if (label && !/[的是已未没在将会要可不也还都正被有为对与和及或]/.test(label[1])) return true
+  // 斜杠连写的编号列表里，同一段词不能同时当作多个编号的说明。
+  if (text[start - 1] !== '/' && text[end] !== '/') {
+    const label = /^\s+([\u4e00-\u9fff])/.exec(after)
+    if (label && !/[的是已未没在将会要可不也还都正被有为对与和及或两等各共条项]/.test(label[1])) return true
+  }
   return false
 }
 
@@ -245,23 +252,24 @@ export function analyze(draft, options = {}) {
   }
 
   // 4. Unexplained opaque identifiers.
-  const seen = new Set()
-  const unknown = []
+  // A code counts as explained if any occurrence has a valid gloss; do not let
+  // a mention in a list borrow the label of its neighbour.
+  const seen = new Map()
   const scannable = stripFences(text)
   for (const token of scanIdentifiers(text)) {
-    if (seen.has(token.token)) continue
-    seen.add(token.token)
     if (!TASK_CODE.test(token.token)) continue
     if (isAllowed(token.token, known) || isAllowed(token.token, knownLower)) continue
-    if (explainedNear(scannable, token.start, token.end)) continue
-    unknown.push(token.token)
+    if (seen.get(token.token) === true) continue
+    if (explainedNear(scannable, token.start, token.end)) seen.set(token.token, true)
+    else if (!seen.has(token.token)) seen.set(token.token, false)
   }
+  const unknown = [...seen.entries()].filter(([, ok]) => !ok).map(([token]) => token)
   if (unknown.length) {
     add(
       'warn',
       'identifier',
-      `有 ${unknown.length} 个代号没有说明：${unknown.slice(0, 6).join('、')}${unknown.length > 6 ? ' 等' : ''}。`,
-      '第一次出现时用一句话说明它是什么；用户已经知道的词不用解释。',
+      `这些内部编号可能让读者需要翻阅其他文档：${unknown.slice(0, 6).join('、')}${unknown.length > 6 ? ' 等' : ''}。`,
+      '优先说明对应工作的内容、当前状态和实际影响；需要定位时保留编号。缺少背景时不要猜测。',
     )
   }
 

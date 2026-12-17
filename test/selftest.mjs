@@ -65,14 +65,14 @@ check('outcome first', says('先说明解决了什么问题', '实际发生了�
 check('states completion level', says('目前完成到什么程度'));
 check('consistency of conclusions', says('前后一致'));
 check('evidence supports conclusions', says('证据支持'));
-check('names unverified parts and impact', says('尚未验证的部分', '实际影响'));
+check('names unverified parts and impact', says('尚未验证的部分', '实际影响', '尚未验证'));
 // 不拿编号和清单代替成果
 check('no codes instead of outcome', says('不要用内部编号', '文件清单', '测试数量'));
 check('keeps original names when locating', says('需要定位时保留原名'));
 check('omits irrelevant process', says('省略不影响理解', '执行过程'));
 // 决策支持
 check('decision: options and tradeoffs', says('主要选择', '实际取舍', '推荐理由'));
-check('decision: says when evidence is thin', says('依据不足时明确说明'));
+check('decision: says when evidence is thin', says('依据不足时明确说明', '说明这会影响什么判断'));
 check('decision: does not inflate leftovers', says('不把普通遗留事项当成用户决策'));
 // 篇幅与排版随内容
 check('length follows content', says('根据任务需要决定篇幅和排版'));
@@ -82,6 +82,11 @@ check('no repetition', says('避免重复信息'));
 check('keeps technical detail', says('保留必要的专业术语和技术细节'));
 // 用户指定优先
 check('user format wins', says('用户指定的内容、格式和详细程度优先'));
+// 0.1.23 最终整改新增的表达契约
+check('explicit status distinction', says('明确区分已完成、尚未完成、尚未验证和不属于本次范围的事项'));
+check('decision background required', says('如果结论或建议依赖读者不了解的项目背景', '先查明并说明该背景'));
+check('says when background is missing', says('说明这会影响什么判断'));
+check('no process narration in reply', says('不描述自己的措辞调整、自检过程和内部工作流程'));
 
 // ===================== 4. 工具说明与正文分离 =====================
 check('tool description is its own export', /export const CHECK_TOOL_DESCRIPTION/.test(rulesSrc));

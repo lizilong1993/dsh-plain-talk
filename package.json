@@ -25,7 +25,11 @@
     "url": "https://github.com/lizilong1993/dsh-plain-talk/issues"
   },
   "files": [
-    "dsh",
+    "dsh/index.js",
+    "dsh/check.js",
+    "dsh/rules.js",
+    "dsh/vocab-policy.js",
+    "dsh/vocab-cli.js",
     "lib",
     "cordis.patch.yml",
     "locale/*.json",

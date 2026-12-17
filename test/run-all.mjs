@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process'
 const suites = [
   'test/selftest.mjs',
   'test/escape-contract.mjs',
+  'test/checker-regression.mjs',
+  'test/prompt-restore.mjs',
   'test/verdict-selftest.cjs',
   'dsh/vocab-selftest.mjs',
   'experiments/selftest.mjs',

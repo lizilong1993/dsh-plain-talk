@@ -21,8 +21,10 @@ A reply-shaping plugin for DeepSeek Harness: a "Plain talk" switch in the compos
 * **Conclusion first**: the first line is the answer or the verdict; no restating the question, no "let me take a look".
 * **Plain and concrete**: prefer familiar words and precise verbs; say what happened, what it does, and what it changes. Use a concrete example when needed; avoid abstractions and jargon stacks.
 * **Length follows the task**: one line when one line does it, longer when the steps, evidence, or caveats need room. No line or character cap, and never drop verification details to look short.
-* **Self-contained**: no "as mentioned above / earlier / last round"; a code (EXP-7, DEV-1K, run-3) gets one plain sentence the first time it appears.
+* **Context where it matters**: a project code (e.g. T-107, EXP-7) gets its role, current state and impact in plain words; file names, function names, ordinary acronyms and normal references need not be explained.
 * **Readable citations**: give the conclusion and the exact location; paste the quoted lines when the user needs to check the source.
+* **Explain the background when a decision depends on it**: if the conclusion needs project context the reader may not have, look it up and state it; if it cannot be found, say what judgement it blocks.
+* **Result only**: give the result, not a description of your own wording changes, self-check steps or internal workflow.
 * **Vocabulary memory**: only a term you explicitly confirmed stops being explained; words you typed, pasted reports and file names are observations only. "Research X" still explains X this turn.
 
 ## Results (historical, 0.1.21 and earlier)
