@@ -8,6 +8,7 @@ const suites = [
   'test/selftest.mjs',
   'test/escape-contract.mjs',
   'test/checker-regression.mjs',
+  'test/checker-task7-regression.mjs',
   'test/prompt-restore.mjs',
   'test/verdict-selftest.cjs',
   'dsh/vocab-selftest.mjs',

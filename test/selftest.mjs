@@ -59,7 +59,9 @@ check('assumes domain competence', says('能够理解专业概念'));
 check('does not assume project memory', says('未必记得', '历史讨论', '内部编号'));
 // 降低翻文档依赖
 check('supplies needed background', says('必要背景', '无需翻阅', '其他文档'));
-check('looks up available material, does not guess', says('按需查明', '缺少的信息不猜测'));
+check('looks up available material, does not invent missing facts', says('按需查明', '缺少的事实不编造'));
+check('does not claim completion when not all requirements are met', says('未完成全部要求时', '不笼统宣称任务完成'));
+check('expression rules do not change task scope or authorization', says('不改变任务范围', '执行方式', '已获授权'));
 // 成果优先
 check('outcome first', says('先说明解决了什么问题', '实际发生了什么变化'));
 check('states completion level', says('目前完成到什么程度'));
@@ -86,7 +88,7 @@ check('user format wins', says('用户指定的内容、格式和详细程度优
 check('explicit status distinction', says('明确区分已完成、尚未完成、尚未验证和不属于本次范围的事项'));
 check('decision background required', says('如果结论或建议依赖读者不了解的项目背景', '先查明并说明该背景'));
 check('says when background is missing', says('说明这会影响什么判断'));
-check('no process narration in reply', says('不描述自己的措辞调整、自检过程和内部工作流程'));
+check('no irrelevant workflow narration in final reply', says('最终回复直接给出结果', '省略不影响判断的内部工作流程'));
 
 // ===================== 4. 工具说明与正文分离 =====================
 check('tool description is its own export', /export const CHECK_TOOL_DESCRIPTION/.test(rulesSrc));

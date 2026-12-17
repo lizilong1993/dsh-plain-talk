@@ -153,14 +153,31 @@ function isCjkGloss(value) {
   return !/[<>{}\[\]$;]|=>|::|\(\)/.test(body)
 }
 
+/**
+ * True when the code sits in a list of sibling codes (P8/P9/P7, P8 / P9,
+ * P8、P9, P8／P9 …). A shared label before such a list describes the list as
+ * a whole; it does not explain each member. Only an explicit gloss next to a
+ * single member can make that member explained.
+ */
+function isCodeSibling(text, start, end) {
+  const SEP = '[\\s]*[\\/／、,，;；][\\s]*'
+  const left = text.slice(Math.max(0, start - 24), start)
+  const right = text.slice(end, Math.min(text.length, end + 24))
+  const before = /[A-Za-z0-9][A-Za-z0-9_-]{0,15}[\s]*[\/／、,，;；][\s]*$/.test(left)
+  const after = new RegExp(`^${SEP}[A-Za-z0-9]`).test(right)
+  return before || after
+}
+
 function explainedNear(text, start, end) {
   const before = text.slice(Math.max(0, start - 32), start)
   const mBefore = /[（(]([^）)]{4,})[）)]\s*$/.exec(before)
   if (mBefore && looksLikeGloss(mBefore[1])) return true
   if (cjkCount(before) >= 4 && PREFIX_GLOSS.test(before)) return true
   // 中文功能名后紧接（编号）算已说明（如「固定金额优惠券（T-104）」）；
-  // 但斜杠连写的编号列表（P8/P9/P7）不是对每个编号的说明。
-  if ((text[start - 1] === '（' || text[start - 1] === '(')
+  // 但编号列表（P8/P9/P7、P8 / P9 / P7、P8、P9、P7、P8／P9／P7）的
+  // 共享前缀不是对每个成员的说明。
+  const sibling = isCodeSibling(text, start, end)
+  if (!sibling && (text[start - 1] === '（' || text[start - 1] === '(')
     && /[\u4e00-\u9fff]{2,12}[（(]$/.test(before) && text[end] !== '/') return true
 
   const after = text.slice(end, end + 60).replace(/^[`"'”」』）)\]]+/, "")
@@ -172,7 +189,7 @@ function explainedNear(text, start, end) {
   // 斜杠连写的编号列表里，同一段词不能同时当作多个编号的说明。
   if (text[start - 1] !== '/' && text[end] !== '/') {
     const label = /^\s+([\u4e00-\u9fff])/.exec(after)
-    if (label && !/[的是已未没在将会要可不也还都正被有为对与和及或两等各共条项]/.test(label[1])) return true
+    if (label && !/[的是已未没在将会要可不也还都正被有为对与和及或两等各共条项尚仍需缺待须应能予]/.test(label[1])) return true
   }
   return false
 }
@@ -268,7 +285,7 @@ export function analyze(draft, options = {}) {
     add(
       'warn',
       'identifier',
-      `这些内部编号可能让读者需要翻阅其他文档：${unknown.slice(0, 6).join('、')}${unknown.length > 6 ? ' 等' : ''}。`,
+      `这些内部编号可能让读者需要翻阅其他文档：${unknown.slice(0, 12).join('、')}${unknown.length > 12 ? ' 等' : ''}。`,
       '优先说明对应工作的内容、当前状态和实际影响；需要定位时保留编号。缺少背景时不要猜测。',
     )
   }
